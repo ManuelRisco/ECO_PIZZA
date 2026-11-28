@@ -47,7 +47,7 @@ public class FileUploadService {
 
     /**
      * Resuelve el directorio raíz de uploads independientemente de si la aplicación
-     * se inicia desde Backend/demo (gradlew bootRun) o desde la raíz del monorepo (IDE Run).
+     * se inicia desde Backend/ecopizza (gradlew bootRun) o desde la raíz del monorepo (IDE Run).
      */
     public static Path resolveUploadRoot(String uploadDir) {
         String dir = (uploadDir == null || uploadDir.isBlank()) ? "uploads" : uploadDir.trim();
@@ -56,11 +56,11 @@ public class FileUploadService {
             return configured.normalize();
         }
         if ("uploads".equals(dir)) {
-            if (Files.exists(Paths.get("Backend", "demo", "build.gradle"))) {
-                return Paths.get("Backend", "demo", dir).toAbsolutePath().normalize();
+            if (Files.exists(Paths.get("Backend", "ecopizza", "build.gradle"))) {
+                return Paths.get("Backend", "ecopizza", dir).toAbsolutePath().normalize();
             }
-            if (Files.exists(Paths.get("demo", "build.gradle"))) {
-                return Paths.get("demo", dir).toAbsolutePath().normalize();
+            if (Files.exists(Paths.get("ecopizza", "build.gradle"))) {
+                return Paths.get("ecopizza", dir).toAbsolutePath().normalize();
             }
         }
         return configured.toAbsolutePath().normalize();
