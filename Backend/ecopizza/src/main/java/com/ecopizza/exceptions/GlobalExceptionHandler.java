@@ -1,13 +1,17 @@
 package com.ecopizza.exceptions;
 
 import com.ecopizza.dtos.ApiResponse;
+import jakarta.servlet.http.HttpServletResponse;
+import org.apache.catalina.connector.ClientAbortException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -53,21 +57,44 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(ApiResponse.error(errorMessage), HttpStatus.BAD_REQUEST);
     }
 
-    // Violaciones de base de datos (Unique constraints, FK, etc.)
+    // Violaciones de base de datos en SQL Server (Unique, PK, FK, NOT NULL, CHECK)
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleDataIntegrityViolationException(org.springframework.dao.DataIntegrityViolationException ex) {
-        String specificMessage = ex.getMostSpecificCause().getMessage();
+        Throwable rootCause = ex.getMostSpecificCause();
+        String specificMessage = rootCause != null && rootCause.getMessage() != null
+                ? rootCause.getMessage().toLowerCase()
+                : "";
+        int sqlErrorCode = (rootCause instanceof java.sql.SQLException sqlEx) ? sqlEx.getErrorCode() : -1;
+
         String mensaje = "Error de integridad de datos. Posible registro duplicado o en uso.";
 
-        if (specificMessage != null) {
-            if (specificMessage.contains("foreign key constraint") || specificMessage.contains("a foreign key constraint fails")) {
-                mensaje = "No se puede eliminar el registro porque tiene otros elementos asociados en el sistema (por ejemplo, pedidos, detalles, etc.). Se recomienda inactivarlo en su lugar.";
-            } else if (specificMessage.contains("Duplicate entry")) {
-                mensaje = "No se puede crear o actualizar el registro porque ya existe otro igual (Dato duplicado).";
+        if (sqlErrorCode == 2627 || sqlErrorCode == 2601
+                || specificMessage.contains("unique key")
+                || specificMessage.contains("primary key")
+                || specificMessage.contains("duplicate key")
+                || specificMessage.contains("clave duplicada")) {
+            mensaje = "No se puede crear o actualizar el registro porque ya existe otro igual (dato duplicado).";
+        } else if (sqlErrorCode == 547
+                || specificMessage.contains("reference constraint")
+                || specificMessage.contains("foreign key")
+                || specificMessage.contains("restricción reference")) {
+            if (specificMessage.contains("delete")) {
+                mensaje = "No se puede eliminar el registro porque tiene otros elementos asociados en el sistema (por ejemplo, pedidos o detalles). Se recomienda inactivarlo en su lugar.";
+            } else if (specificMessage.contains("check constraint") || specificMessage.contains("restricción check")) {
+                mensaje = "Uno o más valores no cumplen las reglas de validación de la base de datos.";
+            } else {
+                mensaje = "Referencia inválida: el registro relacionado no existe o no puede modificarse porque está en uso.";
             }
+        } else if (sqlErrorCode == 515
+                || specificMessage.contains("cannot insert the value null")
+                || specificMessage.contains("no se puede insertar el valor null")) {
+            mensaje = "Falta un dato obligatorio requerido por la base de datos.";
         }
 
-        return new ResponseEntity<>(ApiResponse.error(mensaje), HttpStatus.CONFLICT);
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(ApiResponse.error(mensaje));
     }
 
     // Seguridad: Acceso denegado (Rol incorrecto)
@@ -130,11 +157,25 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(ApiResponse.error(ex.getMessage()), HttpStatus.BAD_REQUEST);
     }
 
+    // Desconexión normal del navegador al descargar archivos/imágenes (evita ruido en logs y HttpMessageNotWritableException)
+    @ExceptionHandler({ClientAbortException.class, AsyncRequestNotUsableException.class})
+    public void handleClientDisconnect(Exception ex) {
+        logger.debug("El cliente cerró la conexión antes de completar la respuesta: {}", ex.getMessage());
+    }
+
     // Error de I/O al procesar archivos (lectura/escritura)
     @ExceptionHandler(java.io.IOException.class)
-    public ResponseEntity<ApiResponse<Void>> handleIOException(java.io.IOException ex) {
+    public ResponseEntity<ApiResponse<Void>> handleIOException(java.io.IOException ex, HttpServletResponse response) {
+        if (response.isCommitted() || isBrokenPipe(ex)) {
+            logger.debug("Conexión cerrada durante transferencia de archivo: {}", ex.getMessage());
+            return null;
+        }
+
         logger.error("Error de I/O procesando archivo", ex);
-        return new ResponseEntity<>(ApiResponse.error("Error al procesar el archivo: " + ex.getMessage()), HttpStatus.INTERNAL_SERVER_ERROR);
+        return ResponseEntity
+                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(ApiResponse.error("Error al procesar el archivo: " + ex.getMessage()));
     }
 
     // Validaciones a nivel de método (ej. @Min, @Max, @NotNull en parámetros sueltos)
@@ -162,8 +203,29 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponse<Void>> handleGlobalException(Exception ex, WebRequest request) {
+    public ResponseEntity<ApiResponse<Void>> handleGlobalException(Exception ex, WebRequest request, HttpServletResponse response) {
+        if (response.isCommitted()) {
+            logger.debug("Excepción con respuesta ya comprometida en {}: {}", request.getDescription(false), ex.getMessage());
+            return null;
+        }
+
         logger.error("Excepción no controlada en {}", request.getDescription(false), ex);
-        return new ResponseEntity<>(ApiResponse.error("Ocurrió un error inesperado en el servidor. Por favor, intente más tarde."), HttpStatus.INTERNAL_SERVER_ERROR);
+        return ResponseEntity
+                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(ApiResponse.error("Ocurrió un error inesperado en el servidor. Por favor, intente más tarde."));
+    }
+
+    private boolean isBrokenPipe(Throwable ex) {
+        Throwable current = ex;
+        while (current != null) {
+            String msg = current.getMessage();
+            if (current instanceof ClientAbortException ||
+                    (msg != null && (msg.contains("Broken pipe") || msg.contains("Connection reset by peer")))) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 }
