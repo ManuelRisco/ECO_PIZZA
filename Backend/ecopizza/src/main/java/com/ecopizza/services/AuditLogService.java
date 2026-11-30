@@ -23,7 +23,17 @@ public class AuditLogService {
         if (auditLog == null) {
             throw new IllegalArgumentException("AuditLog no puede ser null");
         }
+        auditLog.setIpAddress(normalizarIp(auditLog.getIpAddress()));
         return auditLogRepository.save(auditLog);
+    }
+
+    private String normalizarIp(String ip) {
+        if (ip == null) {
+            return null;
+        }
+        int commaIdx = ip.indexOf(',');
+        String clean = (commaIdx > 0 ? ip.substring(0, commaIdx) : ip).trim();
+        return clean.length() > 45 ? clean.substring(0, 45) : clean;
     }
 
     public List<AuditLog> listarTodos() {

@@ -23,11 +23,11 @@
     <div class="mb-8">
       <div class="relative max-w-md">
         <i class="bi bi-search absolute left-3 top-3 text-gray-400" aria-hidden="true"></i>
-        <input 
+        <input
           #searchInput
-          type="text" 
-          aria-label="Buscar pizzas"
-          class="eco-input pl-10 pr-10" 
+          type="text"
+          aria-label="  Buscar pizzas"
+          class="eco-input pl-10 pr-10"
           placeholder="Buscar pizzas..."
           [(ngModel)]="searchTerm"
           (ngModelChange)="filtrarPizzas()"
@@ -63,7 +63,7 @@
   <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 sm:gap-7" aria-label="Lista de pizzas disponibles">
     @for (pizza of pizzasPaginadas; track pizza.id; let i = $index) {
       <div class="animate-fadeIn transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] bg-white rounded-2xl overflow-hidden border border-gray-200 shadow-sm hover:shadow-xl hover:-translate-y-1.5 flex flex-col h-full relative font-sans group cursor-pointer" [id]="'pizza-' + pizza.id">
-        
+
         <div class="absolute top-3 right-3 z-10 flex flex-col items-end gap-1">
           @if (esPizzaAgotada(pizza)) {
             <span class="eco-badge eco-badge-neutral shadow-sm">Agotado</span>
@@ -91,8 +91,8 @@
              role="button"
              tabindex="0"
              [attr.aria-label]="'Agregar o personalizar ' + pizza.name">
-          <img 
-            [src]="getOptimizedImageUrl(pizza.imageUrl)" 
+          <img
+            [src]="getOptimizedImageUrl(pizza.imageUrl)"
             [alt]="pizza.name"
             class="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-110"
             [class.grayscale]="esPizzaAgotada(pizza)"
@@ -106,12 +106,12 @@
           <h3 class="text-lg sm:text-xl font-bold text-gray-900 mb-2 hover:text-red-700 transition-colors cursor-pointer"
               (click)="!esPizzaAgotada(pizza) && abrirModalPersonalizacion(pizza)">{{ pizza.name }}</h3>
           <p class="text-gray-600 text-sm mb-5 flex-grow leading-relaxed">{{ pizza.description || 'Masa artesanal con ingredientes frescos' }}</p>
-          
+
           <div class="flex items-center justify-between mt-auto">
             <div class="text-red-700 font-bold text-xl eco-num">
               S/ {{ pizza.price | number:'1.2-2' }}
             </div>
-            <button 
+            <button
               type="button"
               class="w-10 h-10 rounded-lg flex items-center justify-center transition-colors cursor-pointer"
               [ngClass]="esPizzaAgotada(pizza) ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-[#161616] hover:bg-[#166534] text-white'"
@@ -157,14 +157,14 @@
 @if (mostrarModalRapido && pizzaSeleccionada) {
   <div class="fixed inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fadeIn" style="z-index: 9999;" aria-modal="true" aria-labelledby="modal-rapido-title" (click)="cerrarModalRapido()">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] flex flex-col overflow-hidden relative animate-modalPop" (click)="$event.stopPropagation()">
-      
+
       <div class="p-4 sm:p-6 border-b border-gray-100 flex items-center justify-between shrink-0">
         <h5 class="text-lg sm:text-xl font-bold text-gray-900 m-0 pr-2" id="modal-rapido-title">
           {{ pizzaSeleccionada.name }}
         </h5>
-        <button 
-          type="button" 
-          class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 hover:text-gray-900 transition-colors shrink-0" 
+        <button
+          type="button"
+          class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 hover:text-gray-900 transition-colors shrink-0"
           (click)="cerrarModalRapido()"
           aria-label="Cerrar diálogo"
         >
@@ -206,8 +206,8 @@
         <button type="button" class="flex-1 py-2.5 sm:py-3 px-4 bg-white border border-gray-200 text-gray-700 font-bold rounded-xl hover:bg-gray-50 transition-colors text-sm" (click)="cerrarModalRapido()">
           Cancelar
         </button>
-        <button 
-          type="button" 
+        <button
+          type="button"
           class="flex-1 py-2.5 sm:py-3 px-4 bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm"
           [disabled]="!tamanoSeleccionado"
           (click)="agregarAlCarritoRapido()"
@@ -223,14 +223,14 @@
 @if (mostrarModal && pizzaSeleccionada) {
   <div class="fixed inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fadeIn" style="z-index: 9999;" aria-modal="true" aria-labelledby="modal-personalizacion-title" (click)="cerrarModal()" (keydown.escape)="cerrarModal()" tabindex="0">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl relative animate-modalPop max-h-[90dvh] flex flex-col overflow-hidden" (click)="$event.stopPropagation()">
-      
+
       <div class="p-4 sm:p-6 border-b border-gray-100 flex items-center justify-between shrink-0">
         <h5 class="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2 m-0 pr-2" id="modal-personalizacion-title">
           <span>Personaliza tu {{ pizzaSeleccionada.name }}</span>
         </h5>
-        <button 
-          type="button" 
-          class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 hover:text-gray-900 transition-colors shrink-0" 
+        <button
+          type="button"
+          class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 hover:text-gray-900 transition-colors shrink-0"
           (click)="cerrarModal()"
           aria-label="Cerrar diálogo"
         >
@@ -245,7 +245,7 @@
           </h6>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" aria-labelledby="sizes-label-personalizacion">
             @for (tamano of tamanosDisponibles; track tamano.id) {
-              <div 
+              <div
                 class="relative border-2 rounded-xl p-3.5 sm:p-4 transition-all duration-200 flex flex-col items-center justify-center text-center group"
                 [ngClass]="getStockParaTamano(pizzaSeleccionada, tamano) <= 0 ? 'border-gray-200 bg-gray-100 opacity-50 cursor-not-allowed' : (tamanoSeleccionado?.id === tamano.id ? 'border-red-600 bg-red-50/50 shadow-md cursor-pointer' : 'border-gray-200 hover:border-red-300 hover:bg-gray-50 cursor-pointer')"
                 (click)="seleccionarTamano(tamano)"
@@ -277,7 +277,7 @@
           } @else {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3" aria-labelledby="ingredientes-label">
               @for (ingrediente of ingredientesDisponibles; track ingrediente.id) {
-                <label 
+                <label
                   class="flex items-center p-3 border-2 rounded-xl cursor-pointer transition-all duration-200 group"
                   [ngClass]="extrasSeleccionados.includes(ingrediente.id?.toString() || '') ? 'border-red-600 bg-red-50/30' : 'border-gray-200 hover:border-red-300'"
                 >
@@ -286,9 +286,9 @@
                     <div class="text-xs sm:text-sm text-red-600 font-medium">+ {{ formatearPrecio(ingrediente.extraCost || 0) }}</div>
                   </div>
                   <div class="ml-3 flex-shrink-0">
-                    <input 
-                      class="w-5 h-5 text-red-600 bg-gray-100 border-gray-300 rounded focus:ring-red-500 cursor-pointer" 
-                      type="checkbox" 
+                    <input
+                      class="w-5 h-5 text-red-600 bg-gray-100 border-gray-300 rounded focus:ring-red-500 cursor-pointer"
+                      type="checkbox"
                       [checked]="extrasSeleccionados.includes(ingrediente.id?.toString() || '')"
                       (change)="toggleExtra(ingrediente.id?.toString() || '')"
                     >
@@ -310,13 +310,13 @@
             {{ formatearPrecio(precioCalculado) }}
           </div>
         </div>
-        
+
         <div class="flex gap-2.5 sm:gap-3">
           <button type="button" class="w-1/3 py-2.5 sm:py-3 px-3 sm:px-4 bg-white border border-gray-200 text-gray-700 font-bold rounded-xl hover:bg-gray-50 transition-colors text-sm" (click)="cerrarModal()">
             Cancelar
           </button>
-          <button 
-            type="button" 
+          <button
+            type="button"
             class="w-2/3 py-2.5 sm:py-3 px-3 sm:px-4 bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg shadow-red-600/30 text-sm"
             [disabled]="!tamanoSeleccionado"
             (click)="agregarAlCarritoPersonalizado()"

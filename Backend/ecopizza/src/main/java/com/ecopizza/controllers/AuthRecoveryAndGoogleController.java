@@ -211,12 +211,25 @@ public class AuthRecoveryAndGoogleController {
     }
 
     private String obtenerIP(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+        String ip = request.getHeader("CF-Connecting-IP");
+        if (ip == null || ip.isBlank() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("X-Forwarded-For");
+        }
+        if (ip == null || ip.isBlank() || "unknown".equalsIgnoreCase(ip)) {
             ip = request.getHeader("X-Real-IP");
         }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+        if (ip == null || ip.isBlank() || "unknown".equalsIgnoreCase(ip)) {
             ip = request.getRemoteAddr();
+        }
+        if (ip != null) {
+            int commaIdx = ip.indexOf(',');
+            if (commaIdx > 0) {
+                ip = ip.substring(0, commaIdx);
+            }
+            ip = ip.trim();
+            if (ip.length() > 45) {
+                ip = ip.substring(0, 45);
+            }
         }
         return ip;
     }

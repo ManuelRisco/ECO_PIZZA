@@ -24,13 +24,23 @@ public class SessionLogService {
             throw new IllegalArgumentException("El token de sesión no puede estar vacío");
         }
         
-        SessionLog sessionLog = new SessionLog(userId, sessionToken, ipAddress, userAgent);
+        String cleanIp = normalizarIp(ipAddress);
+        SessionLog sessionLog = new SessionLog(userId, sessionToken, cleanIp, userAgent);
         
         // Detectar tipo de dispositivo y navegador desde userAgent
         sessionLog.setDeviceType(detectarTipoDispositivo(userAgent));
         sessionLog.setBrowser(detectarNavegador(userAgent));
         
         return sessionLogRepository.save(sessionLog);
+    }
+
+    private String normalizarIp(String ip) {
+        if (ip == null) {
+            return null;
+        }
+        int commaIdx = ip.indexOf(',');
+        String clean = (commaIdx > 0 ? ip.substring(0, commaIdx) : ip).trim();
+        return clean.length() > 45 ? clean.substring(0, 45) : clean;
     }
 
     public void cerrarSesion(String sessionToken, SessionLog.LogoutReason reason) {
