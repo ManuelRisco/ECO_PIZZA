@@ -95,7 +95,7 @@ public class AuditLogService {
             .actionType(AuditLog.ActionType.LOGIN)
             .ipAddress(ipAddress)
             .userAgent(userAgent)
-            .description("Usuario inici\u00f3 sesi\u00f3n exitosamente")
+            .description("Usuario inicio sesion exitosamente")
             .status(AuditLog.Status.SUCCESS)
             .build();
         registrar(log);
@@ -106,7 +106,7 @@ public class AuditLogService {
             .actionType(AuditLog.ActionType.FAILED_LOGIN)
             .ipAddress(ipAddress)
             .userAgent(userAgent)
-            .description("Intento de login fallido para: " + email + ". Raz\u00f3n: " + reason)
+            .description("Intento de login fallido para: " + email + ". Razon: " + reason)
             .status(AuditLog.Status.FAILED)
             .build();
         registrar(log);
@@ -117,7 +117,7 @@ public class AuditLogService {
             .userId(userId)
             .actionType(AuditLog.ActionType.LOGOUT)
             .ipAddress(ipAddress)
-            .description("Usuario cerr\u00f3 sesi\u00f3n")
+            .description("Usuario cerro sesion")
             .status(AuditLog.Status.SUCCESS)
             .build();
         registrar(log);
