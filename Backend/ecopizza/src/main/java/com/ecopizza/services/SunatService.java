@@ -957,14 +957,16 @@ public class SunatService {
         BigDecimal finalTotal = totalGravada.add(totalIgv).setScale(2, RoundingMode.HALF_UP);
         String fechaEmision = ZonedDateTime.now(ZoneId.of("America/Lima")).format(NUBEFACT_DATE_FMT);
 
-        String primarySerie = (configuredNcSerie != null && !configuredNcSerie.isBlank())
+        String facturaNcSerie = (configuredNcSerie != null && !configuredNcSerie.isBlank())
                 ? configuredNcSerie.trim().toUpperCase(Locale.ROOT)
                 : DEFAULT_NC_SERIE;
-        List<String> seriesToTry = new ArrayList<>();
-        seriesToTry.add(primarySerie);
-        if (!primarySerie.equalsIgnoreCase(boletaSerie)) {
-            seriesToTry.add(boletaSerie);
-        }
+
+        // Boleta (BBB1) -> NC con serie BBB1 | Factura (FFF1) -> NC con serie FFF1
+        String primarySerie = isFacturaModificada
+                ? facturaNcSerie
+                : boletaSerie.toUpperCase(Locale.ROOT);
+
+        List<String> seriesToTry = List.of(primarySerie);
 
         String usedSerie = primarySerie;
         int usedNumero = determineNextNotaCreditoNumero(primarySerie);
@@ -1189,7 +1191,7 @@ public class SunatService {
 
         StringBuilder stream = new StringBuilder();
         stream.append("BT\n/F1 16 Tf\n50 780 Td\n(ECO PIZZA PERU - ECOPIZZA S.A.C.) Tj\n");
-        stream.append("/F1 10 Tf\n0 -16 Td\n(RUC: 20538225763  |  AV. JAVIER PRADO ESTE 4200 - LIMA) Tj\n");
+        stream.append("/F1 10 Tf\n0 -16 Td\n(RUC: 20604432597  |  AV. ALAMEDA LOS CEDROS LT. 01 MZ. B09 URB. LOS CEDROS DE VILLA - CHORRILLOS) Tj\n");
         stream.append("/F1 13 Tf\n0 -24 Td\n(NOTA DE CREDITO ELECTRONICA: ").append(comprobante).append(") Tj\n");
         stream.append("/F1 10 Tf\n0 -18 Td\n(DOC. QUE MODIFICA: ").append(docModLabel).append(boletaRef).append(") Tj\n");
         stream.append("0 -15 Td\n(TIPO NOTA: 01 - ANULACION DE LA OPERACION) Tj\n");
@@ -1382,7 +1384,7 @@ public class SunatService {
 
         StringBuilder stream = new StringBuilder();
         stream.append("BT\n/F1 16 Tf\n50 780 Td\n(ECO PIZZA PERU - ECOPIZZA S.A.C.) Tj\n");
-        stream.append("/F1 10 Tf\n0 -16 Td\n(RUC: 20538225763  |  AV. JAVIER PRADO ESTE 4200 - LIMA) Tj\n");
+        stream.append("/F1 10 Tf\n0 -16 Td\n(RUC: 20604432597  |  AV. ALAMEDA LOS CEDROS LT. 01 MZ. B09 URB. LOS CEDROS DE VILLA - CHORRILLOS) Tj\n");
         stream.append("/F1 13 Tf\n0 -24 Td\n(")
                 .append(isFactura ? "FACTURA ELECTRONICA: " : "BOLETA DE VENTA ELECTRONICA: ")
                 .append(comprobante).append(") Tj\n");
