@@ -1,9 +1,15 @@
 package com.ecopizza.integration;
 
-import com.ecopizza.models.*;
-import com.ecopizza.repositories.*;
-import com.ecopizza.services.OrderService;
-import com.ecopizza.services.OrderTrackingService;
+import com.ecopizza.identity.domain.model.Usuario;
+import com.ecopizza.identity.domain.port.out.UsuarioRepositoryPort;
+import com.ecopizza.ordering.application.port.in.OrderManagementUseCase;
+import com.ecopizza.ordering.application.port.in.OrderTrackingManagementUseCase;
+import com.ecopizza.ordering.domain.model.Order;
+import com.ecopizza.ordering.domain.model.OrderItem;
+import com.ecopizza.ordering.domain.model.OrderTracking;
+import com.ecopizza.ordering.domain.port.out.OrderItemRepositoryPort;
+import com.ecopizza.ordering.domain.port.out.OrderRepositoryPort;
+import com.ecopizza.ordering.domain.port.out.OrderTrackingRepositoryPort;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,29 +24,29 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @Transactional
-@DisplayName("Test de Integración del Módulo 4: Pedidos, Congelamiento de Costos y Seguimiento")
+@DisplayName("Test de Integraci\u00f3n del M\u00f3dulo 4: Pedidos, Congelamiento de Costos y Seguimiento")
 public class OrderAndDeliveryModuleIntegrationTest {
 
     @Autowired
-    private OrderService orderService;
+    private OrderManagementUseCase orderService;
 
     @Autowired
-    private OrderRepository orderRepository;
+    private OrderRepositoryPort orderRepository;
 
     @Autowired
-    private OrderItemRepository orderItemRepository;
+    private OrderItemRepositoryPort orderItemRepository;
 
     @Autowired
-    private OrderTrackingService orderTrackingService;
+    private OrderTrackingManagementUseCase orderTrackingService;
 
     @Autowired
-    private OrderTrackingRepository orderTrackingRepository;
+    private OrderTrackingRepositoryPort orderTrackingRepository;
 
     @Autowired
-    private UsuarioRepository usuarioRepository;
+    private UsuarioRepositoryPort usuarioRepository;
 
     @Test
-    @DisplayName("Flujo completo: Crear orden con congelamiento histórico de costos unitarios y avanzar ciclo de delivery")
+    @DisplayName("Flujo completo: Crear orden con congelamiento hist\u00f3rico de costos unitarios y avanzar ciclo de delivery")
     void testOrderLifecycleAndCostFreezing() {
         Usuario usuario = usuarioRepository.findByEmail("delivery_test@pizzahut.com")
                 .orElseGet(() -> {
@@ -52,7 +58,6 @@ public class OrderAndDeliveryModuleIntegrationTest {
                     return usuarioRepository.save(u);
                 });
 
-        // 1. Cabecera de Orden
         Order order = new Order();
         order.setUserId(usuario.getId().intValue());
         order.setStatus(Order.OrderStatus.PENDING);
@@ -68,7 +73,6 @@ public class OrderAndDeliveryModuleIntegrationTest {
         Order orderGuardada = orderService.crearOrder(order);
         assertNotNull(orderGuardada.getId());
 
-        // 2. Detalle de Items con costos unitarios directos congelados
         OrderItem item1 = new OrderItem();
         item1.setOrderId(orderGuardada.getId());
         item1.setItemType("PIZZA");
@@ -78,12 +82,10 @@ public class OrderAndDeliveryModuleIntegrationTest {
         item1.setUnitPrice(new BigDecimal("35.00"));
         item1.setSizeExtra(BigDecimal.ZERO);
         item1.setLineTotal(new BigDecimal("70.00"));
-        // Costo directo unitario congelado en el instante de compra
         item1.setUnitCost(new BigDecimal("12.50"));
         item1.setLineCost(new BigDecimal("25.00"));
         orderItemRepository.save(item1);
 
-        // 3. Crear primer hito de tracking: PENDING
         OrderTracking tracking1 = new OrderTracking();
         tracking1.setOrderId(orderGuardada.getId());
         tracking1.setStatus(Order.OrderStatus.PENDING);
@@ -91,7 +93,6 @@ public class OrderAndDeliveryModuleIntegrationTest {
         tracking1.setCreatedAt(LocalDateTime.now());
         orderTrackingService.crearOrderTracking(tracking1);
 
-        // 4. Avanzar tracking a PREPARING (En Cocina)
         OrderTracking tracking2 = new OrderTracking();
         tracking2.setOrderId(orderGuardada.getId());
         tracking2.setStatus(Order.OrderStatus.PREPARING);
@@ -99,11 +100,9 @@ public class OrderAndDeliveryModuleIntegrationTest {
         tracking2.setCreatedAt(LocalDateTime.now().plusMinutes(5));
         orderTrackingService.crearOrderTracking(tracking2);
 
-        // 5. Avanzar orden a DELIVERED (Entregado)
         orderGuardada.setStatus(Order.OrderStatus.DELIVERED);
         orderService.actualizarOrder(orderGuardada.getId(), orderGuardada);
 
-        // 6. Validar persistencia y fidelidad histórica de costos
         Order orderFinal = orderRepository.findById(orderGuardada.getId()).orElseThrow();
         assertEquals(Order.OrderStatus.DELIVERED, orderFinal.getStatus());
 

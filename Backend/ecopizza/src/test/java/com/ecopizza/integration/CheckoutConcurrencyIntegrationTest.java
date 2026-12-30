@@ -1,14 +1,14 @@
 package com.ecopizza.integration;
 
-import com.ecopizza.dtos.CheckoutRequestDTO;
-import com.ecopizza.dtos.OrderDTO;
-import com.ecopizza.models.Pizza;
-import com.ecopizza.models.Size;
-import com.ecopizza.models.Usuario;
-import com.ecopizza.repositories.PizzaRepository;
-import com.ecopizza.repositories.SizeRepository;
-import com.ecopizza.repositories.UsuarioRepository;
-import com.ecopizza.services.CheckoutService;
+import com.ecopizza.catalog.domain.model.Pizza;
+import com.ecopizza.catalog.domain.model.Size;
+import com.ecopizza.catalog.domain.port.out.PizzaRepositoryPort;
+import com.ecopizza.catalog.domain.port.out.SizeRepositoryPort;
+import com.ecopizza.identity.domain.model.Usuario;
+import com.ecopizza.identity.domain.port.out.UsuarioRepositoryPort;
+import com.ecopizza.ordering.application.dto.CheckoutRequestDTO;
+import com.ecopizza.ordering.application.dto.OrderDTO;
+import com.ecopizza.ordering.application.port.in.CheckoutOrderUseCase;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,25 +22,24 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
-@DisplayName("Test de Integración de Concurrencia: Prevención de Oversell y Bloqueo Pesimista en Checkout")
+@DisplayName("Test de Integraci\u00f3n de Concurrencia: Prevenci\u00f3n de Oversell y Bloqueo Pesimista en Checkout")
 public class CheckoutConcurrencyIntegrationTest {
 
     @Autowired
-    private CheckoutService checkoutService;
+    private CheckoutOrderUseCase checkoutOrderUseCase;
 
     @Autowired
-    private PizzaRepository pizzaRepository;
+    private PizzaRepositoryPort pizzaRepository;
 
     @Autowired
-    private SizeRepository sizeRepository;
+    private SizeRepositoryPort sizeRepository;
 
     @Autowired
-    private UsuarioRepository usuarioRepository;
+    private UsuarioRepositoryPort usuarioRepository;
 
     @Test
-    @DisplayName("Cuando 2 clientes piden la última pizza a la vez, solo uno tiene éxito y el otro recibe error de stock insuficiente")
+    @DisplayName("Cuando 2 clientes piden la \u00faltima pizza a la vez, solo uno tiene \u00e9xito y el otro recibe error de stock insuficiente")
     void testDosPersonasPidiendoUltimaPizzaSimultaneamente() throws Exception {
-        // 1. Obtener o crear usuarios de prueba
         Usuario user1 = usuarioRepository.findByEmail("cliente_test1@pizzahut.com")
                 .orElseGet(() -> {
                     Usuario u = new Usuario();
@@ -61,7 +60,6 @@ public class CheckoutConcurrencyIntegrationTest {
                     return usuarioRepository.save(u);
                 });
 
-        // 2. Obtener una pizza activa existente o crear una
         Pizza pizza = pizzaRepository.findByDeletedAtIsNull().stream().findFirst()
                 .orElseGet(() -> {
                     Pizza p = new Pizza();
@@ -71,25 +69,20 @@ public class CheckoutConcurrencyIntegrationTest {
                     return pizzaRepository.save(p);
                 });
 
-        // 3. Crear un tamaño exclusivo para esta prueba con stockQuantity EXACTAMENTE =
-        // 1 masa
         Size sizeTest = new Size();
         sizeTest.setName("Tamano Concurrencia " + System.currentTimeMillis());
         sizeTest.setExtraCost(BigDecimal.ZERO);
         sizeTest.setRecipeMultiplier(BigDecimal.ONE);
-        sizeTest.setStockQuantity(1); // EXACTAMENTE 1 en stock
+        sizeTest.setStockQuantity(1);
         sizeTest.setMinStock(0);
         sizeTest.setDisplayOrder(99);
         sizeTest = sizeRepository.save(sizeTest);
 
         Integer sizeId = sizeTest.getId();
 
-        // 4. Preparar DTOs para ambos usuarios que compiten por la misma y única pizza
         CheckoutRequestDTO req1 = buildCheckoutRequest(user1.getId().intValue(), pizza.getId(), sizeId);
         CheckoutRequestDTO req2 = buildCheckoutRequest(user2.getId().intValue(), pizza.getId(), sizeId);
 
-        // 5. Ejecutar concurrentemente usando dos hilos y CountDownLatch para disparar
-        // al mismo instante
         ExecutorService executor = Executors.newFixedThreadPool(2);
         CountDownLatch latch = new CountDownLatch(1);
 
@@ -99,7 +92,7 @@ public class CheckoutConcurrencyIntegrationTest {
         Callable<Void> task1 = () -> {
             latch.await();
             try {
-                checkoutService.checkout(req1);
+                checkoutOrderUseCase.checkout(req1);
                 exitos.incrementAndGet();
             } catch (IllegalStateException e) {
                 if (e.getMessage() != null && e.getMessage().contains("Stock insuficiente")) {
@@ -118,7 +111,7 @@ public class CheckoutConcurrencyIntegrationTest {
         Callable<Void> task2 = () -> {
             latch.await();
             try {
-                checkoutService.checkout(req2);
+                checkoutOrderUseCase.checkout(req2);
                 exitos.incrementAndGet();
             } catch (IllegalStateException e) {
                 if (e.getMessage() != null && e.getMessage().contains("Stock insuficiente")) {
@@ -137,23 +130,15 @@ public class CheckoutConcurrencyIntegrationTest {
         Future<Void> f1 = executor.submit(task1);
         Future<Void> f2 = executor.submit(task2);
 
-        // Disparo simultáneo
         latch.countDown();
 
         f1.get(15, TimeUnit.SECONDS);
         f2.get(15, TimeUnit.SECONDS);
         executor.shutdown();
 
-        // 6. Verificaciones estrictas
-        // EXACTAMENTE uno de los dos debe haber completado el pedido
-        assertEquals(1, exitos.get(), "Exactamente uno de los dos pedidos debe tener éxito");
-
-        // EXACTAMENTE uno de los dos debe haber sido rechazado con mensaje de falta de
-        // stock
+        assertEquals(1, exitos.get(), "Exactamente uno de los dos pedidos debe tener \u00e9xito");
         assertEquals(1, fallosStock.get(), "El segundo pedido debe ser rechazado por stock insuficiente");
 
-        // El stock final en base de datos debe ser exactamente 0 (NUNCA negativo ni
-        // oversell)
         Size sizeFinal = sizeRepository.findById(sizeId).orElseThrow();
         assertEquals(0, sizeFinal.getStockQuantity(), "El stock final de masa debe ser exactamente 0");
     }

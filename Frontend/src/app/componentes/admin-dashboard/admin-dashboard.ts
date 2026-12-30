@@ -188,7 +188,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         if (failedPrimary || res.pedidos === null) {
           this.errorDashboard =
             firstErrorStatus === 0
-              ? 'No se pudo conectar con el servidor (Backend fuera de línea). Verifique que el servicio en el puerto 8089 esté encendido.'
+              ? 'No se pudo conectar con el servidor (Backend fuera de línea). Verifica tu conexión e inténtalo nuevamente.'
               : firstErrorMsg ||
                 'Ocurrió un problema al sincronizar las métricas del Dashboard.';
         } else {

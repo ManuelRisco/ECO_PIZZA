@@ -1,15 +1,15 @@
 package com.ecopizza.integration;
 
-import com.ecopizza.dtos.ProductLossCreateDTO;
-import com.ecopizza.dtos.ProductLossDTO;
-import com.ecopizza.dtos.StockMovementDTO;
-import com.ecopizza.dtos.StockOperationRequestDTO;
-import com.ecopizza.models.Ingredient;
-import com.ecopizza.models.StockMovement;
-import com.ecopizza.repositories.IngredientRepository;
-import com.ecopizza.repositories.StockMovementRepository;
-import com.ecopizza.services.InventoryService;
-import com.ecopizza.services.ProductLossService;
+import com.ecopizza.catalog.domain.model.Ingredient;
+import com.ecopizza.catalog.domain.port.out.IngredientRepositoryPort;
+import com.ecopizza.inventory.application.dto.ProductLossCreateDTO;
+import com.ecopizza.inventory.application.dto.ProductLossDTO;
+import com.ecopizza.inventory.application.dto.StockMovementDTO;
+import com.ecopizza.inventory.application.dto.StockOperationRequestDTO;
+import com.ecopizza.inventory.application.port.in.InventoryAdjustmentUseCase;
+import com.ecopizza.inventory.application.port.in.ProductLossCommandUseCase;
+import com.ecopizza.inventory.domain.model.StockMovement;
+import com.ecopizza.inventory.domain.port.out.StockMovementRepositoryPort;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,25 +23,24 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @Transactional
-@DisplayName("Test de Integración del Módulo 3: Inventario, Kardex Valorizado y Mermas")
+@DisplayName("Test de Integraci\u00f3n del M\u00f3dulo 3: Inventario, Kardex Valorizado y Mermas")
 public class InventoryAndKardexModuleIntegrationTest {
 
     @Autowired
-    private InventoryService inventoryService;
+    private InventoryAdjustmentUseCase inventoryAdjustmentUseCase;
 
     @Autowired
-    private ProductLossService productLossService;
+    private ProductLossCommandUseCase productLossCommandUseCase;
 
     @Autowired
-    private IngredientRepository ingredientRepository;
+    private IngredientRepositoryPort ingredientRepository;
 
     @Autowired
-    private StockMovementRepository stockMovementRepository;
+    private StockMovementRepositoryPort stockMovementRepository;
 
     @Test
-    @DisplayName("Flujo completo: Reabastecimiento de stock, ajuste manual, registro de mermas y auditoría en Kardex")
+    @DisplayName("Flujo completo: Reabastecimiento de stock, ajuste manual, registro de mermas y auditor\u00eda en Kardex")
     void testInventoryAndKardexFlow() {
-        // 1. Crear insumo de prueba
         Ingredient harina = new Ingredient();
         harina.setName("Harina Especial Test " + System.currentTimeMillis());
         harina.setUnit("g");
@@ -51,52 +50,46 @@ public class InventoryAndKardexModuleIntegrationTest {
         harina = ingredientRepository.save(harina);
         Integer ingId = harina.getId();
 
-        // 2. Operación de Reabastecimiento (PURCHASE)
         StockOperationRequestDTO compraReq = new StockOperationRequestDTO();
         compraReq.setItemType("INGREDIENT");
         compraReq.setItemId(ingId);
         compraReq.setQuantity(new BigDecimal("2000.00"));
         compraReq.setReason("Compra de insumo con factura F001-123");
 
-        StockMovementDTO movCompra = inventoryService.restock(compraReq, 1);
+        StockMovementDTO movCompra = inventoryAdjustmentUseCase.restock(compraReq, 1);
         assertNotNull(movCompra.getId());
         assertEquals("PURCHASE", movCompra.getMovementType());
 
-        // Verificar que el stock aumentó a 3000g
         Ingredient postCompra = ingredientRepository.findById(ingId).orElseThrow();
         assertEquals(new BigDecimal("3000.00"), postCompra.getStockQuantity());
 
-        // 3. Ajuste Manual de Inventario (ADJUSTMENT)
         StockOperationRequestDTO ajusteReq = new StockOperationRequestDTO();
         ajusteReq.setItemType("INGREDIENT");
         ajusteReq.setItemId(ingId);
-        ajusteReq.setQuantity(new BigDecimal("2800.00")); // Nuevo stock físico real
-        ajusteReq.setReason("Ajuste por conteo físico mensual");
+        ajusteReq.setQuantity(new BigDecimal("2800.00"));
+        ajusteReq.setReason("Ajuste por conteo f\u00edsico mensual");
 
-        StockMovementDTO movAjuste = inventoryService.adjustStock(ajusteReq, 1);
+        StockMovementDTO movAjuste = inventoryAdjustmentUseCase.adjustStock(ajusteReq, 1);
         assertNotNull(movAjuste.getId());
         assertEquals("ADJUSTMENT", movAjuste.getMovementType());
 
         Ingredient postAjuste = ingredientRepository.findById(ingId).orElseThrow();
         assertEquals(new BigDecimal("2800.00"), postAjuste.getStockQuantity());
 
-        // 4. Registro de Merma (LOSS)
         ProductLossCreateDTO lossDTO = new ProductLossCreateDTO();
         lossDTO.setItemType("INGREDIENT");
         lossDTO.setIngredientId(ingId);
         lossDTO.setQuantity(new BigDecimal("300.00"));
         lossDTO.setCategory("EXPIRED");
-        lossDTO.setReason("Humedad en almacén");
+        lossDTO.setReason("Humedad en almac\u00e9n");
 
-        ProductLossDTO lossResult = productLossService.createLoss(lossDTO, 1);
+        ProductLossDTO lossResult = productLossCommandUseCase.createLoss(lossDTO, 1);
         assertNotNull(lossResult.getId());
         assertEquals(new BigDecimal("300.00"), lossResult.getQuantity());
 
-        // Stock final: 2800 - 300 = 2500g
         Ingredient postLoss = ingredientRepository.findById(ingId).orElseThrow();
         assertEquals(new BigDecimal("2500.00"), postLoss.getStockQuantity());
 
-        // 5. Verificar que el Kardex contiene todos los movimientos registrados para este insumo
         List<StockMovement> movimientos = stockMovementRepository.findByIngredientId(ingId);
         assertTrue(movimientos.size() >= 3, "El Kardex debe registrar compra, ajuste y merma");
     }

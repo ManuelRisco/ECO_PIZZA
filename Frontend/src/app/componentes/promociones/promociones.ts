@@ -105,7 +105,7 @@ export class Promociones implements OnInit {
       error: (err) => {
         console.error('Error al cargar promociones:', err);
         this.loadError = err?.status === 0
-          ? 'No se pudo conectar con el servidor (Backend fuera de línea). Verifica el puerto 8089.'
+          ? 'No se pudo conectar con el servidor (Backend fuera de línea). Verifica tu conexión e inténtalo nuevamente.'
           : (err?.error?.message || 'Error al cargar las promociones comerciales.');
         this.loading = false;
       }

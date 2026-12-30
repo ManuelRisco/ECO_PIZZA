@@ -3,40 +3,23 @@ name: ecopizza
 services:
   backend:
     image: ecopizza-backend:latest
-    container_name: ecopizza-backend-1
+    container_name: ecopizza-backend
     build:
       context: Backend/ecopizza
       dockerfile: Dockerfile
     ports:
-      - "8089:8089"
+      - "${PORT:-8089}:${PORT:-8089}"
     env_file:
-      - ./.env
+      - path: ./.env
+        required: false
     environment:
-      - DB_URL=jdbc:sqlserver://host.docker.internal:1433;databaseName=ecopizza_bd;encrypt=true;trustServerCertificate=true;
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - PORT=${PORT:-8089}
     volumes:
       - ./Backend/ecopizza/uploads:/app/uploads
-      - ./.env:/app/.env:ro
-    restart: unless-stopped
-
-  frontend:
-    image: ecopizza-frontend:latest
-    container_name: ecopizza-frontend-1
-    build:
-      context: ./Frontend
-      dockerfile: Dockerfile
-    ports:
-      - "80:80"
-      - "4200:80"
-    depends_on:
-      - backend
-    restart: unless-stopped
-
-  tunnel:
-    image: cloudflare/cloudflared:latest
-    container_name: ecopizza-tunnel-1
-    command: tunnel --no-autoupdate --url http://frontend:80
-    depends_on:
-      - frontend
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:${PORT:-8089}/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     restart: unless-stopped

@@ -20,15 +20,29 @@ export class ImageOptimizerService {
     if (trimmed.startsWith('/uploads/') || trimmed.startsWith('uploads/')) {
       let normalized = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
       if (useThumb && !normalized.includes('/thumbs/')) {
-        const lastSlash = normalized.lastIndexOf('/');
-        if (lastSlash > 0) {
-          normalized = `${normalized.substring(0, lastSlash)}/thumbs${normalized.substring(lastSlash)}`;
-        }
+        normalized = this.insertThumbsSegment(normalized);
       }
       return `${this.backendBaseUrl}${normalized}`;
     }
 
+    if (trimmed.includes('/storage/v1/object/public/')) {
+      return useThumb && !trimmed.includes('/thumbs/')
+        ? this.insertThumbsSegment(trimmed)
+        : trimmed;
+    }
+
     return trimmed;
+  }
+
+  private insertThumbsSegment(url: string): string {
+    const queryIdx = url.indexOf('?');
+    const basePart = queryIdx >= 0 ? url.substring(0, queryIdx) : url;
+    const queryPart = queryIdx >= 0 ? url.substring(queryIdx) : '';
+    const lastSlash = basePart.lastIndexOf('/');
+    if (lastSlash <= 0) {
+      return url;
+    }
+    return `${basePart.substring(0, lastSlash)}/thumbs${basePart.substring(lastSlash)}${queryPart}`;
   }
 
   optimizeImageUrl(imageUrl: string | undefined, quality: 'low' | 'medium' | 'high' = 'medium'): string {
@@ -36,7 +50,11 @@ export class ImageOptimizerService {
       return '/combo1.webp';
     }
 
-    if (imageUrl.startsWith('/uploads/') || imageUrl.startsWith('uploads/')) {
+    if (
+      imageUrl.startsWith('/uploads/') ||
+      imageUrl.startsWith('uploads/') ||
+      imageUrl.includes('/storage/v1/object/public/')
+    ) {
       return this.resolveImageUrl(imageUrl, quality === 'low');
     }
 

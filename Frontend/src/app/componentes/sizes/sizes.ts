@@ -75,7 +75,7 @@ export class Sizes implements OnInit {
         console.error('Error al cargar tamaños:', err);
         this.loadError =
           err?.status === 0
-            ? 'No se pudo conectar con el servidor (Backend fuera de línea). Verifica el servicio en el puerto 8089.'
+            ? 'No se pudo conectar con el servidor (Backend fuera de línea). Verifica tu conexión e inténtalo nuevamente.'
             : err?.error?.message || 'Error al cargar los tamaños de pizza.';
         this.loading = false;
       },

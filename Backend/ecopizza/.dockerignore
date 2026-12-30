@@ -1,6 +1,13 @@
 .gradle
+build
 bin
 .git
 .idea
 *.iml
 .vscode
+.env
+.env.*
+uploads
+postman
+database
+*.md

@@ -62,7 +62,7 @@ export class Payments implements OnInit {
       error: (err) => {
         console.error('Error al cargar pagos:', err);
         this.loadError = err?.status === 0
-          ? 'No se pudo conectar con el servidor (Backend fuera de línea). Verifica el puerto 8089.'
+          ? 'No se pudo conectar con el servidor (Backend fuera de línea). Verifica tu conexión e inténtalo nuevamente.'
           : (err?.error?.message || 'Error al cargar los registros de pagos.');
         this.loading = false;
       }

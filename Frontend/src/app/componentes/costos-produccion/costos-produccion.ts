@@ -125,7 +125,7 @@ export class CostosProduccionComponent implements OnInit, OnDestroy {
         error: (err) => {
           console.error('Error al cargar catálogo de costos:', err);
           this.loadError = err?.status === 0
-            ? 'No se pudo conectar con el servidor (Backend fuera de línea). Verifica el puerto 8089.'
+            ? 'No se pudo conectar con el servidor (Backend fuera de línea). Verifica tu conexión e inténtalo nuevamente.'
             : (err?.error?.message || 'Error al cargar el catálogo de costos de producción.');
           this.pizzaCosts = [];
           this.extraCosts = [];

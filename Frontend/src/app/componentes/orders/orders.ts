@@ -134,7 +134,7 @@ export class Orders implements OnInit, OnChanges {
       error: (err) => {
         console.error('Error al cargar pedidos:', err);
         this.loadError = err?.status === 0
-          ? 'No se pudo conectar con el servidor (Backend fuera de línea). Verifica el puerto 8089.'
+          ? 'No se pudo conectar con el servidor (Backend fuera de línea). Verifica tu conexión e inténtalo nuevamente.'
           : (err?.error?.message || 'Error al cargar los pedidos del sistema.');
         this.loading = false;
       }

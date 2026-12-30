@@ -71,7 +71,7 @@ export class MetodosPagoComponent implements OnInit {
       error: (error) => {
         console.error('Error al cargar métodos de pago:', error);
         this.loadError = error?.status === 0
-          ? 'No se pudo conectar con el servidor (Backend fuera de línea). Verifica el puerto 8089.'
+          ? 'No se pudo conectar con el servidor (Backend fuera de línea). Verifica tu conexión e inténtalo nuevamente.'
           : (error?.error?.message || 'Error al cargar los métodos de pago.');
         this.loading = false;
       }

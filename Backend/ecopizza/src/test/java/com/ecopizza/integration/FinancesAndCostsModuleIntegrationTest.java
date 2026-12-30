@@ -1,9 +1,15 @@
 package com.ecopizza.integration;
 
-import com.ecopizza.dtos.ProfitLossDashboardDTO;
-import com.ecopizza.models.*;
-import com.ecopizza.repositories.*;
-import com.ecopizza.services.FinancialDashboardService;
+import com.ecopizza.finance.application.dto.ProfitLossDashboardDTO;
+import com.ecopizza.finance.application.port.in.FinancialDashboardUseCase;
+import com.ecopizza.identity.domain.model.Usuario;
+import com.ecopizza.identity.domain.port.out.UsuarioRepositoryPort;
+import com.ecopizza.inventory.domain.model.ProductLoss;
+import com.ecopizza.inventory.domain.port.out.ProductLossRepositoryPort;
+import com.ecopizza.ordering.domain.model.Order;
+import com.ecopizza.ordering.domain.model.OrderItem;
+import com.ecopizza.ordering.domain.port.out.OrderItemRepositoryPort;
+import com.ecopizza.ordering.domain.port.out.OrderRepositoryPort;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,26 +24,26 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @Transactional
-@DisplayName("Test de Integración del Módulo 5: Finanzas, Costos Directos y Rentabilidad Neta")
+@DisplayName("Test de Integraci\u00f3n del M\u00f3dulo 5: Finanzas, Costos Directos y Rentabilidad Neta")
 public class FinancesAndCostsModuleIntegrationTest {
 
     @Autowired
-    private FinancialDashboardService financialDashboardService;
+    private FinancialDashboardUseCase financialDashboardService;
 
     @Autowired
-    private OrderRepository orderRepository;
+    private OrderRepositoryPort orderRepository;
 
     @Autowired
-    private OrderItemRepository orderItemRepository;
+    private OrderItemRepositoryPort orderItemRepository;
 
     @Autowired
-    private ProductLossRepository productLossRepository;
+    private ProductLossRepositoryPort productLossRepository;
 
     @Autowired
-    private UsuarioRepository usuarioRepository;
+    private UsuarioRepositoryPort usuarioRepository;
 
     @Test
-    @DisplayName("Cálculo íntegro de rentabilidad: Ingresos brutos - Costo de insumos vendidos - Mermas = Ganancia Neta")
+    @DisplayName("C\u00e1lculo \u00edntegro de rentabilidad: Ingresos brutos - Costo de insumos vendidos - Mermas = Ganancia Neta")
     void testFinancialProfitLossCalculation() {
         Usuario usuario = usuarioRepository.findByEmail("finanzas_test@pizzahut.com")
                 .orElseGet(() -> {
@@ -49,7 +55,6 @@ public class FinancesAndCostsModuleIntegrationTest {
                     return usuarioRepository.save(u);
                 });
 
-        // 1. Crear una orden entregada con venta y costo directo
         Order order = new Order();
         order.setUserId(usuario.getId().intValue());
         order.setStatus(Order.OrderStatus.DELIVERED);
@@ -73,11 +78,10 @@ public class FinancesAndCostsModuleIntegrationTest {
         item.setSizeExtra(BigDecimal.ZERO);
         item.setLineTotal(new BigDecimal("100.00"));
         item.setUnitCost(new BigDecimal("18.00"));
-        item.setLineCost(new BigDecimal("36.00")); // Costo directo = 36.00
+        item.setLineCost(new BigDecimal("36.00"));
         item.setCreatedAt(LocalDateTime.now());
         orderItemRepository.save(item);
 
-        // 2. Registrar una merma en la misma fecha
         ProductLoss loss = new ProductLoss();
         loss.setItemType(ProductLoss.ItemType.INGREDIENT);
         loss.setIngredientId(1);
@@ -85,30 +89,25 @@ public class FinancesAndCostsModuleIntegrationTest {
         loss.setCategory(ProductLoss.LossCategory.DAMAGED);
         loss.setQuantity(new BigDecimal("2.00"));
         loss.setUnitCost(new BigDecimal("7.00"));
-        loss.setTotalLossCost(new BigDecimal("14.00")); // Merma = 14.00
+        loss.setTotalLossCost(new BigDecimal("14.00"));
         loss.setReason("Insumo derramado en mesada");
         loss.setLossDate(LocalDateTime.now());
         loss.setCreatedAt(LocalDateTime.now());
         productLossRepository.save(loss);
 
-        // 3. Consultar métricas del panel financiero para la fecha actual
         ProfitLossDashboardDTO dashboard = financialDashboardService.getProfitLossReport(
                 LocalDate.now(), LocalDate.now(), "DAY", false);
 
         assertNotNull(dashboard);
-
-        // Validar que los montos de la prueba se agregaron y están presentes
         assertTrue(dashboard.getNetRevenue().compareTo(BigDecimal.ZERO) > 0);
         assertTrue(dashboard.getCostOfGoodsSold().compareTo(BigDecimal.ZERO) > 0);
         assertTrue(dashboard.getTotalProductLosses().compareTo(BigDecimal.ZERO) > 0);
 
-        // La ganancia bruta debe ser exactamente Ingresos - Costos de producción
         BigDecimal grossRevenue = dashboard.getNetRevenue();
         BigDecimal productionCosts = dashboard.getCostOfGoodsSold();
         BigDecimal grossProfit = dashboard.getGrossProfit();
         assertEquals(grossRevenue.subtract(productionCosts), grossProfit);
 
-        // La ganancia neta debe ser exactamente Ganancia Bruta - Mermas
         BigDecimal lossCosts = dashboard.getTotalProductLosses();
         BigDecimal netProfit = dashboard.getNetProfit();
         assertEquals(grossProfit.subtract(lossCosts), netProfit);

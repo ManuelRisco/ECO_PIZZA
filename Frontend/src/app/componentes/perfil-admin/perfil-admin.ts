@@ -109,7 +109,7 @@ export class PerfilAdminComponent implements OnInit {
         if (!this.usuario) {
           this.loadError =
             error?.status === 0
-              ? 'No se pudo conectar con el servidor (Backend fuera de l\u00ednea). Verifica el puerto 8089.'
+              ? 'No se pudo conectar con el servidor (Backend fuera de l\u00ednea). Verifica tu conexi\u00f3n e int\u00e9ntalo nuevamente.'
               : error?.error?.message || 'Error al cargar los datos del perfil.';
         }
         this.cargando = false;

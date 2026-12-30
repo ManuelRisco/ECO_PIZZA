@@ -8,6 +8,8 @@
 !.env.example
 !**/.env.example
 /BD/
+Backend/ecopizza/database/02_data_export_supabase.sql
+Backend/ecopizza/database/*_local_*.sql
 
 # ==========================================
 # 2. Informes, Documentación y Exportables Locales (No subir a GitHub)
