@@ -50,6 +50,8 @@ yarn-error.log*
 .gradle/
 build/
 **/build/
+logs/
+**/logs/
 
 # Archivos de empaquetado final de Java
 *.class

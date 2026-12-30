@@ -42,6 +42,14 @@ services:
       - key: SUPABASE_STORAGE_BUCKET
         value: ecopizza-uploads
 
+      # Registro persistente de errores (YYYY-MM/DD/errors.txt en disco + bucket privado Supabase Storage)
+      - key: ERROR_LOG_PROVIDER
+        value: supabase
+      - key: ERROR_LOG_DIR
+        value: logs
+      - key: SUPABASE_LOGS_BUCKET
+        value: ecopizza-logs
+
       # Correo vía Brevo HTTP API (puerto 443; Render Free bloquea SMTP 25/465/587)
       - key: MAIL_PROVIDER
         value: brevo

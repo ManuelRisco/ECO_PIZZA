@@ -5,7 +5,7 @@
   "outputDirectory": "dist/pizzahut/browser",
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!_vercel/).*)",
       "destination": "/index.html"
     }
   ],

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration scan="false">
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+
+    <springProperty scope="context" name="ERROR_LOG_DIR" source="app.error-log.dir" defaultValue="logs"/>
+    <springProperty scope="context" name="ERROR_LOG_PROVIDER" source="app.error-log.provider" defaultValue="local"/>
+
+    <property name="ERROR_LOG_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS, America/Lima} [%-5level] [%thread] %logger{36} - %msg%n%ex{full}"/>
+
+    <appender name="ERROR_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <filter class="com.ecopizza.shared.infrastructure.logging.AppErrorLogFilter"/>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${ERROR_LOG_DIR}/%d{yyyy-MM/dd, America/Lima}/errors.txt</fileNamePattern>
+            <maxHistory>90</maxHistory>
+            <totalSizeCap>200MB</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <charset>UTF-8</charset>
+            <pattern>${ERROR_LOG_PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <appender name="SUPABASE_ERROR_LOG" class="com.ecopizza.shared.infrastructure.logging.SupabaseErrorLogAppender">
+        <filter class="com.ecopizza.shared.infrastructure.logging.AppErrorLogFilter"/>
+        <provider>${ERROR_LOG_PROVIDER}</provider>
+        <pattern>${ERROR_LOG_PATTERN}</pattern>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="ERROR_FILE"/>
+        <appender-ref ref="SUPABASE_ERROR_LOG"/>
+    </root>
+</configuration>

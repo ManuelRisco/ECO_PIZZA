@@ -18,7 +18,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system app \
     && useradd --system --gid app app \
-    && mkdir -p /app/uploads/pizzas/thumbs /app/uploads/extras/thumbs \
+    && mkdir -p /app/uploads/pizzas/thumbs /app/uploads/extras/thumbs /app/logs \
     && chown -R app:app /app
 
 COPY --from=build --chown=app:app /app/build/libs/ecopizza-0.0.1-SNAPSHOT.jar /app/app.jar
