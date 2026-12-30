@@ -71,6 +71,7 @@ public class SecurityConfig {
                 // ==========================================
                 .requestMatchers("/error").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
+                .requestMatchers(HttpMethod.HEAD, "/api/health").permitAll()
                 .requestMatchers("/api/registro", "/api/ingresar").permitAll()
                 .requestMatchers("/api/sunat/dni/**", "/api/sunat/ruc/**").permitAll()
                 .requestMatchers("/api/sunat/**").authenticated()
