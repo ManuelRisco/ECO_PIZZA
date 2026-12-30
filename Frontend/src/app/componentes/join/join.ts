@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, NgZone, OnInit } from '@angular/core';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
@@ -41,6 +41,7 @@ export class Join implements OnInit {
   googleLoading = false;
   googleClientId = '';
   googleCloudConfigured = false;
+  private googleTokenClient: any = null;
   showGoogleModal = false;
   googleEmail = '';
   googleName = '';
@@ -62,7 +63,8 @@ export class Join implements OnInit {
   constructor(
     private readonly authService: AuthService,
     private readonly router: Router,
-    private readonly route: ActivatedRoute
+    private readonly route: ActivatedRoute,
+    private readonly ngZone: NgZone
   ) {
     const email = this.route.snapshot.queryParamMap.get('email');
     if (email) {
@@ -86,7 +88,13 @@ export class Join implements OnInit {
   }
 
   private loadGoogleGsiScript(): void {
-    if (document.getElementById('google-gsi-client-script')) {
+    if (typeof google !== 'undefined' && google?.accounts?.oauth2) {
+      this.initGoogleTokenClient();
+      return;
+    }
+    const existing = document.getElementById('google-gsi-client-script') as HTMLScriptElement | null;
+    if (existing) {
+      existing.addEventListener('load', () => this.initGoogleTokenClient(), { once: true });
       return;
     }
     const script = document.createElement('script');
@@ -94,7 +102,42 @@ export class Join implements OnInit {
     script.src = 'https://accounts.google.com/gsi/client';
     script.async = true;
     script.defer = true;
+    script.onload = () => this.initGoogleTokenClient();
     document.head.appendChild(script);
+  }
+
+  private initGoogleTokenClient(): any {
+    if (!this.googleCloudConfigured || !this.googleClientId || typeof google === 'undefined' || !google?.accounts?.oauth2) {
+      return null;
+    }
+    if (!this.googleTokenClient) {
+      this.googleTokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: this.googleClientId,
+        scope: 'openid email profile',
+        callback: (tokenResponse: any) => {
+          this.ngZone.run(() => {
+            if (tokenResponse && tokenResponse.access_token) {
+              this.executeGoogleBackendLogin({ accessToken: tokenResponse.access_token });
+            } else {
+              this.googleLoading = false;
+              this.loginError = 'No se complet\u00f3 la autorizaci\u00f3n con Google.';
+            }
+          });
+        },
+        error_callback: (err: any) => {
+          this.ngZone.run(() => {
+            this.googleLoading = false;
+            if (err?.type === 'popup_failed_to_open') {
+              this.loginError =
+                'El navegador bloque\u00f3 la ventana emergente de Google. Permite las ventanas emergentes para este sitio en la barra de direcciones e int\u00e9ntalo nuevamente.';
+            } else if (err?.type && err.type !== 'popup_closed') {
+              this.loginError = 'No se pudo iniciar sesi\u00f3n con Google. Intenta nuevamente.';
+            }
+          });
+        }
+      });
+    }
+    return this.googleTokenClient;
   }
 
   isValidEmail(email: string): boolean {
@@ -183,23 +226,9 @@ export class Join implements OnInit {
     this.loginError = '';
     this.loginSuccess = '';
 
-    if (this.googleCloudConfigured && this.googleClientId && typeof google !== 'undefined' && google?.accounts?.oauth2) {
+    const tokenClient = this.initGoogleTokenClient();
+    if (tokenClient) {
       this.googleLoading = true;
-      const tokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: this.googleClientId,
-        scope: 'openid email profile',
-        callback: (tokenResponse: any) => {
-          if (tokenResponse && tokenResponse.access_token) {
-            this.executeGoogleBackendLogin({ accessToken: tokenResponse.access_token });
-          } else {
-            this.googleLoading = false;
-            this.loginError = 'No se complet\u00f3 la autorizaci\u00f3n con Google.';
-          }
-        },
-        error_callback: () => {
-          this.googleLoading = false;
-        }
-      });
       tokenClient.requestAccessToken({ prompt: 'select_account' });
       return;
     }

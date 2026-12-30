@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ValidatorFn, AbstractControl, ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -36,6 +36,7 @@ export class Register implements OnInit {
   googleLoading = false;
   googleClientId = '';
   googleCloudConfigured = false;
+  private googleTokenClient: any = null;
   showGoogleModal = false;
   googleEmail = '';
   googleName = '';
@@ -54,6 +55,7 @@ export class Register implements OnInit {
     private readonly authService: AuthService,
     private readonly sunatService: SunatService,
     private readonly cdr: ChangeDetectorRef,
+    private readonly ngZone: NgZone,
     private readonly accessibilityService: AccessibilityService,
     private readonly router: Router
   ) {
@@ -93,13 +95,8 @@ export class Register implements OnInit {
         if (cfg) {
           this.googleClientId = cfg.clientId || '';
           this.googleCloudConfigured = !!cfg.googleCloudConfigured;
-          if (this.googleCloudConfigured && this.googleClientId && !document.getElementById('google-gsi-client-script')) {
-            const script = document.createElement('script');
-            script.id = 'google-gsi-client-script';
-            script.src = 'https://accounts.google.com/gsi/client';
-            script.async = true;
-            script.defer = true;
-            document.head.appendChild(script);
+          if (this.googleCloudConfigured && this.googleClientId) {
+            this.loadGoogleGsiScript();
           }
         }
       },
@@ -107,25 +104,67 @@ export class Register implements OnInit {
     });
   }
 
-  onGoogleRegisterClick(): void {
-    this.limpiarMensajes();
-    if (this.googleCloudConfigured && this.googleClientId && typeof google !== 'undefined' && google?.accounts?.oauth2) {
-      this.googleLoading = true;
-      const tokenClient = google.accounts.oauth2.initTokenClient({
+  private loadGoogleGsiScript(): void {
+    if (typeof google !== 'undefined' && google?.accounts?.oauth2) {
+      this.initGoogleTokenClient();
+      return;
+    }
+    const existing = document.getElementById('google-gsi-client-script') as HTMLScriptElement | null;
+    if (existing) {
+      existing.addEventListener('load', () => this.initGoogleTokenClient(), { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.id = 'google-gsi-client-script';
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => this.initGoogleTokenClient();
+    document.head.appendChild(script);
+  }
+
+  private initGoogleTokenClient(): any {
+    if (!this.googleCloudConfigured || !this.googleClientId || typeof google === 'undefined' || !google?.accounts?.oauth2) {
+      return null;
+    }
+    if (!this.googleTokenClient) {
+      this.googleTokenClient = google.accounts.oauth2.initTokenClient({
         client_id: this.googleClientId,
         scope: 'openid email profile',
         callback: (tokenResponse: any) => {
-          if (tokenResponse && tokenResponse.access_token) {
-            this.executeGoogleBackendAuth({ accessToken: tokenResponse.access_token });
-          } else {
-            this.googleLoading = false;
-            this.mostrarMensajeError('No se complet\u00f3 la autorizaci\u00f3n con Google.');
-          }
+          this.ngZone.run(() => {
+            if (tokenResponse && tokenResponse.access_token) {
+              this.executeGoogleBackendAuth({ accessToken: tokenResponse.access_token });
+            } else {
+              this.googleLoading = false;
+              this.mostrarMensajeError('No se complet\u00f3 la autorizaci\u00f3n con Google.');
+            }
+            this.cdr.detectChanges();
+          });
         },
-        error_callback: () => {
-          this.googleLoading = false;
+        error_callback: (err: any) => {
+          this.ngZone.run(() => {
+            this.googleLoading = false;
+            if (err?.type === 'popup_failed_to_open') {
+              this.mostrarMensajeError(
+                'El navegador bloque\u00f3 la ventana emergente de Google. Permite las ventanas emergentes para este sitio en la barra de direcciones e int\u00e9ntalo nuevamente.'
+              );
+            } else if (err?.type && err.type !== 'popup_closed') {
+              this.mostrarMensajeError('No se pudo conectar con Google. Intenta nuevamente.');
+            }
+            this.cdr.detectChanges();
+          });
         }
       });
+    }
+    return this.googleTokenClient;
+  }
+
+  onGoogleRegisterClick(): void {
+    this.limpiarMensajes();
+    const tokenClient = this.initGoogleTokenClient();
+    if (tokenClient) {
+      this.googleLoading = true;
       tokenClient.requestAccessToken({ prompt: 'select_account' });
       return;
     }
