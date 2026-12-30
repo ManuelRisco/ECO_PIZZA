@@ -217,7 +217,14 @@
         <span>o regístrate con</span>
       </div>
 
+      <div
+        #googleBtnContainer
+        class="google-gsi-btn-wrapper"
+        [style.display]="googleOfficialButtonRendered && !googleLoading ? 'flex' : 'none'">
+      </div>
+
       <button
+        *ngIf="!googleOfficialButtonRendered || googleLoading"
         type="button"
         class="btn-google"
         [disabled]="loading || googleLoading"

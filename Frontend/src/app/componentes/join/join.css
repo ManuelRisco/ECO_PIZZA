@@ -255,6 +255,14 @@ label {
   text-transform: lowercase;
 }
 
+.google-gsi-btn-wrapper {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+}
+
 .btn-google {
   width: 100%;
   padding: 12px 14px;

@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef, NgZone } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnInit, ChangeDetectorRef, NgZone, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ValidatorFn, AbstractControl, ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -23,7 +23,9 @@ declare const google: any;
   templateUrl: './register.html',
   styleUrls: ['./register.css']
 })
-export class Register implements OnInit {
+export class Register implements OnInit, AfterViewInit {
+
+  @ViewChild('googleBtnContainer') googleBtnContainer?: ElementRef<HTMLDivElement>;
 
   registerForm!: FormGroup;
   loading = false;
@@ -36,7 +38,9 @@ export class Register implements OnInit {
   googleLoading = false;
   googleClientId = '';
   googleCloudConfigured = false;
+  googleOfficialButtonRendered = false;
   private googleTokenClient: any = null;
+  private viewInitialized = false;
   showGoogleModal = false;
   googleEmail = '';
   googleName = '';
@@ -104,14 +108,19 @@ export class Register implements OnInit {
     });
   }
 
+  ngAfterViewInit(): void {
+    this.viewInitialized = true;
+    this.tryRenderOfficialGoogleButton();
+  }
+
   private loadGoogleGsiScript(): void {
-    if (typeof google !== 'undefined' && google?.accounts?.oauth2) {
-      this.initGoogleTokenClient();
+    if (typeof google !== 'undefined' && (google?.accounts?.id || google?.accounts?.oauth2)) {
+      this.onGsiScriptReady();
       return;
     }
     const existing = document.getElementById('google-gsi-client-script') as HTMLScriptElement | null;
     if (existing) {
-      existing.addEventListener('load', () => this.initGoogleTokenClient(), { once: true });
+      existing.addEventListener('load', () => this.onGsiScriptReady(), { once: true });
       return;
     }
     const script = document.createElement('script');
@@ -119,8 +128,71 @@ export class Register implements OnInit {
     script.src = 'https://accounts.google.com/gsi/client';
     script.async = true;
     script.defer = true;
-    script.onload = () => this.initGoogleTokenClient();
+    script.onload = () => this.onGsiScriptReady();
     document.head.appendChild(script);
+  }
+
+  private onGsiScriptReady(): void {
+    this.initGoogleTokenClient();
+    this.tryRenderOfficialGoogleButton();
+  }
+
+  private tryRenderOfficialGoogleButton(): void {
+    if (
+      this.googleOfficialButtonRendered ||
+      !this.viewInitialized ||
+      !this.googleCloudConfigured ||
+      !this.googleClientId ||
+      !this.googleBtnContainer?.nativeElement ||
+      typeof google === 'undefined' ||
+      !google?.accounts?.id
+    ) {
+      return;
+    }
+
+    const container = this.googleBtnContainer.nativeElement;
+    const parentWidth = container.parentElement?.clientWidth || 360;
+    const buttonWidth = Math.max(240, Math.min(400, Math.floor(parentWidth)));
+
+    try {
+      this.ngZone.runOutsideAngular(() => {
+        google.accounts.id.initialize({
+          client_id: this.googleClientId,
+          callback: (response: any) => {
+            this.ngZone.run(() => {
+              this.limpiarMensajes();
+              if (response && response.credential) {
+                this.executeGoogleBackendAuth({ credential: response.credential });
+              } else {
+                this.googleLoading = false;
+                this.mostrarMensajeError('No se complet\u00f3 la autorizaci\u00f3n con Google.');
+              }
+              this.cdr.detectChanges();
+            });
+          },
+          ux_mode: 'popup',
+          use_fedcm_for_prompt: true,
+          use_fedcm_for_button: true
+        });
+        container.innerHTML = '';
+        google.accounts.id.renderButton(container, {
+          type: 'standard',
+          theme: 'outline',
+          size: 'large',
+          text: 'signup_with',
+          shape: 'rectangular',
+          logo_alignment: 'center',
+          width: buttonWidth,
+          locale: 'es'
+        });
+      });
+      this.ngZone.run(() => {
+        this.googleOfficialButtonRendered = true;
+        this.cdr.detectChanges();
+      });
+    } catch {
+      this.googleOfficialButtonRendered = false;
+    }
   }
 
   private initGoogleTokenClient(): any {
@@ -165,7 +237,9 @@ export class Register implements OnInit {
     const tokenClient = this.initGoogleTokenClient();
     if (tokenClient) {
       this.googleLoading = true;
-      tokenClient.requestAccessToken({ prompt: 'select_account' });
+      this.ngZone.runOutsideAngular(() => {
+        tokenClient.requestAccessToken({ prompt: 'select_account' });
+      });
       return;
     }
 
