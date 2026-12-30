@@ -42,16 +42,14 @@ services:
       - key: SUPABASE_STORAGE_BUCKET
         value: ecopizza-uploads
 
-      # Correo Gmail SMTP TLS
+      # Correo vía Brevo HTTP API (puerto 443; Render Free bloquea SMTP 25/465/587)
+      - key: MAIL_PROVIDER
+        value: brevo
       - key: MAIL_ENABLED
         value: "true"
-      - key: MAIL_HOST
-        value: smtp.gmail.com
-      - key: MAIL_PORT
-        value: "587"
-      - key: MAIL_USERNAME
-        sync: false
-      - key: MAIL_PASSWORD
+      - key: BREVO_API_URL
+        value: https://api.brevo.com/v3/smtp/email
+      - key: BREVO_API_KEY
         sync: false
       - key: MAIL_FROM
         sync: false

@@ -29,6 +29,9 @@ public class MailAsyncConfig {
     @Value("${app.mail.enabled:true}")
     private boolean mailEnabled;
 
+    @Value("${app.mail.provider:smtp}")
+    private String mailProvider;
+
     public MailAsyncConfig(ObjectProvider<JavaMailSender> mailSenderProvider) {
         this.javaMailSender = mailSenderProvider != null ? mailSenderProvider.getIfAvailable() : null;
     }
@@ -46,7 +49,15 @@ public class MailAsyncConfig {
 
     @EventListener(ApplicationReadyEvent.class)
     public void verifySmtpConnectivityOnStartup() {
-        if (!mailEnabled || !(javaMailSender instanceof JavaMailSenderImpl mailSenderImpl)) {
+        if (!mailEnabled) {
+            return;
+        }
+        String activeProvider = mailProvider != null ? mailProvider.trim() : "smtp";
+        if (!"smtp".equalsIgnoreCase(activeProvider)) {
+            log.info("Proveedor de correo HTTP activo (app.mail.provider={}). Se omite prueba de conexión SMTP.", activeProvider);
+            return;
+        }
+        if (!(javaMailSender instanceof JavaMailSenderImpl mailSenderImpl)) {
             return;
         }
         String user = mailSenderImpl.getUsername();
