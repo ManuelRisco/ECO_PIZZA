@@ -29,11 +29,17 @@ function Get-MimeType([string]$ext) {
     }
 }
 
+$trimmedKey = $ServiceRoleKey.Trim()
+$authHeaders = @{ apikey = $trimmedKey }
+if (-not $trimmedKey.StartsWith("sb_secret_")) {
+    $authHeaders["Authorization"] = "Bearer $trimmedKey"
+}
+
 # Intentar crear el bucket como público (ignorar si ya existe)
 try {
     $createBody = @{ id = $bucketName; name = $bucketName; public = $true } | ConvertTo-Json
     Invoke-RestMethod -Method Post -Uri "$baseUrl/storage/v1/bucket" `
-        -Headers @{ Authorization = "Bearer $ServiceRoleKey"; apikey = $ServiceRoleKey } `
+        -Headers $authHeaders `
         -ContentType "application/json" -Body $createBody | Out-Null
     Write-Output "Bucket público '$bucketName' creado."
 } catch {
@@ -47,13 +53,12 @@ foreach ($file in $files) {
     $mime = Get-MimeType $file.Extension
     $targetUrl = "$baseUrl/storage/v1/object/$bucketName/$relativePath"
 
+    $uploadHeaders = $authHeaders.Clone()
+    $uploadHeaders["x-upsert"] = "true"
+
     $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
     Invoke-RestMethod -Method Post -Uri $targetUrl `
-        -Headers @{
-            Authorization = "Bearer $ServiceRoleKey"
-            apikey        = $ServiceRoleKey
-            "x-upsert"    = "true"
-        } `
+        -Headers $uploadHeaders `
         -ContentType $mime -Body $bytes | Out-Null
 
     $uploaded++

@@ -39,4 +39,12 @@ class SupabaseFileStorageAdapterTest {
                 () -> adapter.storeImageWithThumbnail(content, "pizza.jpg", "image/jpeg", "pizzas"));
         assertFalse(adapter.deleteFileAndThumbnail("https://abc.supabase.co/storage/v1/object/public/ecopizza-uploads/pizzas/a.jpg"));
     }
+
+    @Test
+    @DisplayName("isLegacyJwtKey distingue claves sb_secret_ de claves JWT legacy eyJ...")
+    void isLegacyJwtKey_distinguishesKeyFormats() {
+        assertFalse(SupabaseFileStorageAdapter.isLegacyJwtKey("sb_secret_demo_key"));
+        assertTrue(SupabaseFileStorageAdapter.isLegacyJwtKey("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.demo"));
+        assertFalse(SupabaseFileStorageAdapter.isLegacyJwtKey(null));
+    }
 }

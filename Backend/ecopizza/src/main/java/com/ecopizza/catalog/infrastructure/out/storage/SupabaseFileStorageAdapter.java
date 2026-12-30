@@ -153,17 +153,15 @@ public class SupabaseFileStorageAdapter implements FileStoragePort {
     private void uploadObject(String objectPath, byte[] bytes, String mimeType) {
         String targetUrl = normalizedBaseUrl() + "/storage/v1/object/" + normalizedBucket() + "/" + objectPath;
         try {
-            HttpRequest request = HttpRequest.newBuilder()
+            HttpRequest.Builder builder = HttpRequest.newBuilder()
                     .uri(URI.create(targetUrl))
-                    .header("Authorization", "Bearer " + serviceKey.trim())
-                    .header("apikey", serviceKey.trim())
                     .header("Content-Type", mimeType)
                     .header("x-upsert", "true")
                     .timeout(Duration.ofSeconds(20))
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(bytes))
-                    .build();
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(bytes));
+            applyAuthHeaders(builder);
 
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 throw new FileUploadException("Supabase Storage rechazó la carga (HTTP "
                         + response.statusCode() + "): " + response.body());
@@ -181,15 +179,13 @@ public class SupabaseFileStorageAdapter implements FileStoragePort {
     private boolean deleteObject(String objectPath) {
         String targetUrl = normalizedBaseUrl() + "/storage/v1/object/" + normalizedBucket() + "/" + objectPath;
         try {
-            HttpRequest request = HttpRequest.newBuilder()
+            HttpRequest.Builder builder = HttpRequest.newBuilder()
                     .uri(URI.create(targetUrl))
-                    .header("Authorization", "Bearer " + serviceKey.trim())
-                    .header("apikey", serviceKey.trim())
                     .timeout(Duration.ofSeconds(15))
-                    .DELETE()
-                    .build();
+                    .DELETE();
+            applyAuthHeaders(builder);
 
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             return response.statusCode() >= 200 && response.statusCode() < 300;
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
@@ -198,6 +194,18 @@ public class SupabaseFileStorageAdapter implements FileStoragePort {
             log.warn("No se pudo eliminar {} en Supabase Storage: {}", objectPath, ex.getMessage());
             return false;
         }
+    }
+
+    private void applyAuthHeaders(HttpRequest.Builder builder) {
+        String trimmedKey = serviceKey.trim();
+        builder.header("apikey", trimmedKey);
+        if (isLegacyJwtKey(trimmedKey)) {
+            builder.header("Authorization", "Bearer " + trimmedKey);
+        }
+    }
+
+    static boolean isLegacyJwtKey(String key) {
+        return key != null && !key.trim().startsWith("sb_secret_");
     }
 
     private String extractObjectPath(String fileUrl) {
